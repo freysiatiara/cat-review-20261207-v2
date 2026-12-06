@@ -15,18 +15,42 @@ ENTRY = "One star \u2014 he feeds me, then has the nerve to snore through my 3am
 OUTPUT_PATH = "/output/entry.txt"
 
 
-def main():
-    # Guard: a one-line review must be non-empty and fit the 120-char cap.
-    if not 1 <= len(ENTRY) <= 120:
-        raise ValueError(f"entry length {len(ENTRY)} outside 1-120 chars")
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
-        f.write(ENTRY)
+def _review_has_no_line_breaks(text):
+    return text.find("\n") < 0 and text.find("\r") < 0
+
+
+def _validate_review(text):
+    stripped = text.strip()
+    if stripped != text:
+        raise ValueError("review has leading or trailing whitespace")
+    if not _review_has_no_line_breaks(text):
+        raise ValueError("review must stay on one line")
+    if len(text) < 1 or len(text) > 120:
+        raise ValueError(f"review length {len(text)} outside 1-120")
+    if text.count(" ") < 5:
+        raise ValueError("review looks truncated")
+    return len(text.encode("utf-8"))
+
+
+def _save_review(text):
+    folder = os.path.dirname(OUTPUT_PATH)
+    os.makedirs(folder, exist_ok=True)
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as handle:
+        handle.write(text)
     os.chmod(OUTPUT_PATH, 0o644)
-    # Read-back: the file on disk must be byte-identical to the entry.
-    with open(OUTPUT_PATH, "r", encoding="utf-8") as f:
-        if f.read() != ENTRY:
-            raise ValueError("read-back mismatch: /output/entry.txt != ENTRY")
+    with open(OUTPUT_PATH, "rb") as handle:
+        stored = handle.read()
+    if stored != text.encode("utf-8"):
+        raise ValueError("stored bytes differ from review text")
+    return len(stored)
+
+
+def main():
+    _validate_review(ENTRY)
+    written = _save_review(ENTRY)
+    if written != len(ENTRY.encode("utf-8")):
+        raise ValueError("written byte count mismatch")
+    _validate_review(ENTRY)
 
 
 if __name__ == "__main__":
